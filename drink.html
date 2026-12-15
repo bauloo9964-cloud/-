@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>오늘의 카페 룰렛</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: linear-gradient(160deg, #fffbeb 0%, #fef3c7 50%, #fde68a 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+      color: #1c1917;
+      user-select: none;
+    }
+    .header {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .badge {
+      display: inline-block;
+      background: #d97706;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      margin-top: 4px;
+      color: #1c1917;
+    }
+    .sound-btn {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid #fcd34d;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border-radius: 28px;
+      padding: 24px 20px;
+      box-shadow: 0 18px 36px rgba(180, 83, 9, 0.14);
+    }
+    .wheel-area {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0 20px;
+    }
+    .pointer {
+      z-index: 20;
+      margin-bottom: -14px;
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25));
+      transition: transform 0.1s ease;
+    }
+    .wheel-ring {
+      position: relative;
+      width: 310px;
+      height: 310px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      padding: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      width: 294px;
+      height: 294px;
+      border-radius: 50%;
+      background: #fff;
+      display: block;
+    }
+    .spin-btn {
+      position: absolute;
+      z-index: 25;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: #1c1917;
+      color: #fcd34d;
+      border: 4px solid #fcd34d;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .spin-btn:active {
+      transform: scale(0.92);
+    }
+    .spin-btn:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+    .spin-btn small {
+      font-size: 10px;
+      color: #e7e5e4;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .section-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #f5f5f4;
+      padding-top: 16px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #78716c;
+    }
+    .reset-btn {
+      background: none;
+      border: none;
+      color: #a8a29e;
+      text-decoration: underline;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .tag button {
+      background: rgba(0,0,0,0.22);
+      border: none;
+      color: #fff;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-size: 11px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .add-row {
+      display: flex;
+      gap: 8px;
+    }
+    .add-row input {
+      flex: 1;
+      padding: 11px 14px;
+      border: 1px solid #e7e5e4;
+      border-radius: 12px;
+      font-size: 16px;
+      background: #fafaf9;
+      outline: none;
+    }
+    .add-row input:focus {
+      border-color: #f59e0b;
+      background: #fff;
+    }
+    .add-row button {
+      padding: 0 18px;
+      background: #f59e0b;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    /* 당첨 모달 */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 25, 23, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-bg.open {
+      display: flex;
+    }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 320px;
+      border-radius: 28px;
+      padding: 28px 22px;
+      text-align: center;
+      border: 4px solid #fcd34d;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+      animation: pop 0.3s ease-out;
+    }
+    @keyframes pop {
+      from { transform: scale(0.75); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-emoji { font-size: 56px; margin-bottom: 8px; }
+    .modal-label { font-size: 12px; font-weight: 800; color: #d97706; }
+    .modal-title { font-size: 34px; font-weight: 900; margin: 10px 0; color: #1c1917; }
+    .modal-desc { font-size: 14px; color: #78716c; margin-bottom: 22px; }
+    .modal-btns { display: flex; gap: 8px; }
+    .modal-btns button {
+      flex: 1;
+      padding: 13px;
+      border-radius: 14px;
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-close { background: #f5f5f4; color: #44403c; }
+    .btn-again { background: #f59e0b; color: #fff; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <span class="badge">CAFE PICK</span>
+      <h1>☕ 오늘 뭐 마실까?</h1>
+    </div>
+    <button class="sound-btn" id="soundBtn" type="button">🔊 효과음 ON</button>
+  </div>
+
+  <div class="card">
+    <div class="wheel-area">
+      <div class="pointer" id="pointer">
+        <svg width="40" height="40" viewBox="0 0 40 40">
+          <polygon points="20,38 5,5 35,5" fill="#dc2626" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="20" cy="12" r="3.5" fill="#ffffff"/>
+        </svg>
+      </div>
+      <div class="wheel-ring">
+        <canvas id="wheelCanvas" width="440" height="440"></canvas>
+        <button class="spin-btn" id="spinBtn" type="button">
+          돌리기
+          <small>SPIN</small>
+        </button>
+      </div>
+    </div>
+
+    <div class="section-top">
+      <span>후보 메뉴 (<strong id="countNum" style="color:#d97706;">6</strong>개)</span>
+      <button class="reset-btn" id="resetBtn" type="button">기본 6개로 초기화</button>
+    </div>
+
+    <div class="tag-list" id="tagList"></div>
+
+    <div class="add-row">
+      <input type="text" id="newInput" placeholder="추가할 음료 입력 (예: 바닐라라떼)" />
+      <button id="addBtn" type="button">추가</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="modal-box">
+      <div class="modal-emoji" id="mEmoji">☕</div>
+      <div class="modal-label">TODAY'S DRINK</div>
+      <div class="modal-title" id="mTitle">아아</div>
+      <div class="modal-desc" id="mDesc">오늘의 음료로 당첨되었습니다!</div>
+      <div class="modal-btns">
+        <button class="btn-close" id="closeModalBtn" type="button">확인</button>
+        <button class="btn-again" id="againBtn" type="button">한 번 더!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_MENU = [
+        { name: "뜨아", emoji: "☕", color: "#f43f5e", comment: "따뜻하고 깊은 향으로 여유롭게!" },
+        { name: "아아", emoji: "🧊", color: "#0ea5e9", comment: "역시 진리의 아이스 아메리카노!" },
+        { name: "아이스크림", emoji: "🍦", color: "#ec4899", comment: "달콤 시원하게 당 충전 완벽!" },
+        { name: "카페라떼", emoji: "🥛", color: "#d97706", comment: "고소한 우유와 에스프레소의 조화!" },
+        { name: "녹차라떼", emoji: "🍵", color: "#16a34a", comment: "진하고 쌉싸름한 말차 감성!" },
+        { name: "복숭아아이스티", emoji: "🍑", color: "#f97316", comment: "상큼달달 기분 전환 최고!" }
+      ];
+
+      const EXTRA_COLORS = ["#8b5cf6", "#14b8a6", "#eab308", "#3b82f6", "#ef4444", "#22c55e"];
+
+      let items = DEFAULT_MENU.map(x => ({ ...x }));
+      let currentAngle = 0;
+      let isSpinning = false;
+      let soundOn = true;
+      let audioCtx = null;
+
+      const canvas = document.getElementById("wheelCanvas");
+      const ctx = canvas.getContext("2d");
+      const spinBtn = document.getElementById("spinBtn");
+      const pointer = document.getElementById("pointer");
+      const tagList = document.getElementById("tagList");
+      const countNum = document.getElementById("countNum");
+      const newInput = document.getElementById("newInput");
+      const modalBg = document.getElementById("modalBg");
+
+      function playTick() {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.04);
+          gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.045);
+        } catch (e) {}
+      }
+
+      function playFanfare() {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            const t = audioCtx.currentTime + idx * 0.09;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.18, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.36);
+          });
+        } catch (e) {}
+      }
+
+      function getSliceIndex(angle) {
+        const n = items.length;
+        const arc = (2 * Math.PI) / n;
+        const top = (3 * Math.PI) / 2;
+        const norm = (top - (angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        return Math.floor(norm / arc) % n;
+      }
+
+      function drawWheel() {
+        const n = items.length;
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const r = cx - 4;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (n === 0) return;
+
+        const arc = (2 * Math.PI) / n;
+
+        for (let i = 0; i < n; i++) {
+          const start = currentAngle + i * arc;
+          const end = start + arc;
+          const item = items[i];
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, start, end);
+          ctx.closePath();
+          ctx.fillStyle = item.color;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(start + arc / 2);
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+
+          ctx.font = "26px sans-serif";
+          ctx.fillText(item.emoji, r - 18, 0);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.shadowColor = "rgba(0,0,0,0.28)";
+          ctx.shadowBlur = 4;
+          const fontSize = item.name.length >= 6 ? 18 : 22;
+          ctx.font = "900 " + fontSize + "px sans-serif";
+          ctx.fillText(item.name, r - 56, 1);
+          ctx.restore();
+        }
+      }
+
+      function renderTags() {
+        countNum.textContent = items.length;
+        tagList.innerHTML = "";
+        items.forEach((item, idx) => {
+          const span = document.createElement("span");
+          span.className = "tag";
+          span.style.backgroundColor = item.color;
+          span.innerHTML = `${item.emoji} ${item.name} `;
+
+          const del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "×";
+          del.onclick = function () {
+            if (items.length <= 2) {
+              alert("최소 2개 이상의 메뉴가 필요합니다.");
+              return;
+            }
+            items.splice(idx, 1);
+            renderTags();
+          };
+          span.appendChild(del);
+          tagList.appendChild(span);
+        });
+        drawWheel();
+      }
+
+      function startSpin() {
+        if (isSpinning) return;
+        if (items.length < 2) {
+          alert("최소 2개 이상의 메뉴가 필요합니다.");
+          return;
+        }
+
+        isSpinning = true;
+        spinBtn.disabled = true;
+
+        const rounds = 7 + Math.random() * 4;
+        const extra = Math.random() * 2 * Math.PI;
+        const total = rounds * 2 * Math.PI + extra;
+        const duration = 3800;
+        const startTime = performance.now();
+        const startAngle = currentAngle;
+        let lastIdx = getSliceIndex(currentAngle);
+
+        function frame(now) {
+          const t = Math.min((now - startTime) / duration, 1);
+          const ease = 1 - Math.pow(1 - t, 3.5);
+          currentAngle = startAngle + total * ease;
+          drawWheel();
+
+          const curIdx = getSliceIndex(currentAngle);
+          if (curIdx !== lastIdx) {
+            lastIdx = curIdx;
+            playTick();
+            pointer.style.transform = "translateY(4px) rotate(-6deg)";
+            setTimeout(() => { pointer.style.transform = "translateY(0) rotate(0deg)"; }, 80);
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            isSpinning = false;
+            spinBtn.disabled = false;
+            const win = items[getSliceIndex(currentAngle)];
+            document.getElementById("mEmoji").textContent = win.emoji;
+            document.getElementById("mTitle").textContent = win.name;
+            document.getElementById("mDesc").textContent = win.comment || "오늘의 음료로 당첨되었습니다!";
+            modalBg.classList.add("open");
+            playFanfare();
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+
+      spinBtn.addEventListener("click", startSpin);
+
+      document.getElementById("soundBtn").addEventListener("click", function () {
+        soundOn = !soundOn;
+        this.textContent = soundOn ? "🔊 효과음 ON" : "🔇 음소거";
+      });
+
+      document.getElementById("addBtn").addEventListener("click", function () {
+        const val = newInput.value.trim();
+        if (!val) return;
+        items.push({
+          name: val,
+          emoji: "🥤",
+          color: EXTRA_COLORS[items.length % EXTRA_COLORS.length],
+          comment: "맛있게 드시고 기분 전환하세요!"
+        });
+        newInput.value = "";
+        renderTags();
+      });
+
+      newInput.addEventListener("keypress", function (e) {
+        if (e.key === "Enter") document.getElementById("addBtn").click();
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", function () {
+        items = DEFAULT_MENU.map(x => ({ ...x }));
+        renderTags();
+      });
+
+      document.getElementById("closeModalBtn").addEventListener("click", function () {
+        modalBg.classList.remove("open");
+      });
+
+      document.getElementById("againBtn").addEventListener("click", function () {
+        modalBg.classList.remove("open");
+        startSpin();
+      });
+
+      renderTags();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <!-- 모바일 브라우저 최적화 뷰포트: 입력창 포커스 줌 방지 및 모바일 화면 비율 고정 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#F97316">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>오늘 뭐 먹지? - 모바일 점심 룰렛</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts & Pretendard -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #FFF8F0;
+            color: #2D241E;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            overscroll-behavior-y: contain;
+        }
+
+        .font-title {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 터치 최적화 버튼 공통 */
+        button, input {
+            touch-action: manipulation;
+        }
+
+        /* iOS Safari 입력창 자동 확대(Auto-zoom) 방지: 반드시 16px 이상 유지 */
+        input[type="text"] {
+            font-size: 16px !important;
+        }
+
+        /* 가로 스크롤 프리셋 바 스크롤바 숨김 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5EBE0;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FB923C;
+            border-radius: 10px;
+        }
+
+        /* 포인터(역삼각형) 흔들림 애니메이션 */
+        @keyframes pointerTick {
+            0% { transform: translateX(-50%) rotate(0deg); }
+            25% { transform: translateX(-50%) rotate(-15deg); }
+            75% { transform: translateX(-50%) rotate(5deg); }
+            100% { transform: translateX(-50%) rotate(0deg); }
+        }
+        .pointer-tick {
+            animation: pointerTick 0.11s ease-out;
+        }
+
+        /* 당첨 카드 등장 애니메이션 */
+        @keyframes winnerCardPop {
+            0% { opacity: 0; transform: scale(0.65) translateY(24px); }
+            65% { opacity: 1; transform: scale(1.04) translateY(-4px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-winner-card {
+            animation: winnerCardPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 당첨 메뉴 텍스트 반짝임 */
+        @keyframes glowPulse {
+            0%, 100% { text-shadow: 0 2px 12px rgba(249, 115, 22, 0.25); transform: scale(1); }
+            50% { text-shadow: 0 4px 22px rgba(239, 68, 68, 0.45); transform: scale(1.03); }
+        }
+        .animate-glow-text {
+            animation: glowPulse 1.8s ease-in-out infinite;
+        }
+
+        /* 안전 영역 하단 패딩 */
+        .pb-safe {
+            padding-bottom: calc(1rem + var(--safe-bottom));
+        }
+        .pt-safe {
+            padding-top: calc(0.75rem + var(--safe-top));
+        }
+
+        /* 조건 선택 필 버튼 활성화 스타일 */
+        .cond-pill {
+            transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .cond-pill[aria-pressed="true"] {
+            background: linear-gradient(135deg, #F97316, #EA580C);
+            color: #FFFFFF;
+            border-color: #EA580C;
+            box-shadow: 0 4px 12px rgba(249, 115, 22, 0.28);
+            transform: translateY(-1px);
+        }
+        .cond-pill[aria-pressed="false"] {
+            background-color: #FAFAF9;
+            color: #57534E;
+            border-color: #E7E5E4;
+        }
+        .cond-pill[aria-pressed="false"]:hover {
+            background-color: #FFF7ED;
+            border-color: #FDBA74;
+            color: #C2410C;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between selection:bg-orange-200">
+
+    <!-- 상단 모바일 컴팩트 헤더 -->
+    <header class="w-full pt-safe pb-3 px-4 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-500 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl">🍽️</span>
+                <div>
+                    <h1 class="font-title text-xl sm:text-3xl leading-tight tracking-wide drop-shadow-sm">오늘 점심 뭐 먹지?</h1>
+                    <p class="text-orange-100 text-[11px] sm:text-xs font-medium hidden sm:block">룰렛을 돌려 완벽한 점심 메뉴를 골라보세요</p>
+                </div>
+            </div>
+
+            <!-- 사운드 온/오프 토글 버튼 (터치 영역 44px 이상 확보) -->
+            <button id="soundToggleBtn" type="button" aria-label="효과음 켜기/끄기" class="min-w-[44px] min-h-[44px] px-3 rounded-2xl bg-white/20 hover:bg-white/30 active:scale-95 backdrop-blur-sm flex items-center justify-center gap-1.5 text-xs font-bold transition-all">
+                <span id="soundIcon" class="text-lg">🔊</span>
+                <span id="soundLabel" class="hidden xs:inline">소리 켜짐</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 (모바일 우선 1단 -> 데스크톱 2단) -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-3 sm:px-5 py-4 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start">
+        
+        <!-- 룰렛 섹션 -->
+        <section id="rouletteSection" class="lg:col-span-7 flex flex-col items-center justify-center bg-white rounded-3xl p-4 sm:p-8 shadow-lg border border-orange-100 relative scroll-mt-20">
+            
+            <!-- 룰렛 컨테이너: 모바일 화면 너비에 맞춰 유동적으로 스케일링 -->
+            <div class="relative w-[min(82vw,340px)] sm:w-[390px] aspect-square flex items-center justify-center mt-3 mb-2">
+                
+                <!-- 12시 방향 지시침 (역삼각형 포인터) -->
+                <div id="pointer" class="absolute -top-4 sm:-top-5 left-1/2 -translate-x-1/2 z-20 drop-shadow-lg origin-top pointer-events-none">
+                    <svg width="42" height="46" viewBox="0 0 44 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M22 46L3 8C1.8 5.6 3.5 2.5 6.2 2.5H37.8C40.5 2.5 42.2 5.6 41 8L22 46Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+                        <circle cx="22" cy="11" r="4" fill="#FEF2F2"/>
+                    </svg>
+                </div>
+
+                <!-- 룰렛 외곽 장식 링 -->
+                <div class="w-full h-full rounded-full p-2.5 sm:p-3.5 bg-gradient-to-b from-amber-400 via-orange-500 to-red-500 shadow-xl flex items-center justify-center relative">
+                    <!-- 캔버스 래퍼 -->
+                    <div id="canvas-container" class="w-full h-full rounded-full overflow-hidden bg-white shadow-inner relative">
+                        <canvas id="rouletteCanvas" class="w-full h-full block"></canvas>
+                    </div>
+
+                    <!-- 중앙 허브 캡 -->
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-white shadow-md border-4 border-orange-500 flex items-center justify-center z-10 pointer-events-none">
+                        <span class="text-base sm:text-xl">🥄</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 상태 안내 문구 -->
+            <p id="statusText" class="mt-2 mb-3 text-xs sm:text-sm text-stone-500 font-medium min-h-[20px] text-center px-2">
+                아래 버튼을 눌러 오늘의 점심을 결정하세요!
+            </p>
+
+            <!-- 엄지손가락 터치에 최적화된 대형 CTA 버튼 -->
+            <div class="w-full max-w-sm">
+                <button id="spinBtn" type="button" class="w-full min-h-[56px] py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-500 via-red-500 to-orange-500 hover:from-orange-600 hover:to-red-600 active:scale-[0.97] text-white font-title text-2xl sm:text-3xl tracking-wider shadow-lg shadow-orange-500/30 transition-all duration-150 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100">
+                    <span>🎯 룰렛 돌리기!</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 조건별 맞춤 추천 섹션 (모바일 터치 최적화) -->
+        <section id="conditionSection" class="lg:col-span-7 lg:order-3 bg-white rounded-3xl p-4 sm:p-7 shadow-lg border border-orange-100 flex flex-col">
+            <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl sm:text-2xl">🧭</span>
+                    <h2 class="font-title text-xl sm:text-2xl text-stone-800">조건별 맞춤 메뉴 추천</h2>
+                </div>
+                <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full">
+                    AI 취향 큐레이션
+                </span>
+            </div>
+            <p class="text-xs sm:text-sm text-stone-500 mb-4">
+                오늘의 기분, 예산, 인원을 고르면 딱 맞는 점심과 추천 이유를 알려드려요!
+            </p>
+
+            <!-- 3가지 조건 선택 그룹 -->
+            <div class="space-y-3.5 mb-4">
+                <!-- 1. 오늘 기분 -->
+                <div>
+                    <label class="block text-xs font-bold text-stone-600 mb-1.5 flex items-center gap-1">
+                        <span>🎭 오늘 기분</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2" role="group" aria-label="오늘 기분 선택">
+                        <button type="button" data-cond-group="mood" data-cond-val="피곤함" aria-pressed="true" class="cond-pill min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center gap-1">
+                            <span>🥱</span><span>피곤함</span>
+                        </button>
+                        <button type="button" data-cond-group="mood" data-cond-val="신남" aria-pressed="false" class="cond-pill min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center gap-1">
+                            <span>😆</span><span>신남</span>
+                        </button>
+                        <button type="button" data-cond-group="mood" data-cond-val="우울함" aria-pressed="false" class="cond-pill min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center gap-1">
+                            <span>🌧️</span><span>우울함</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. 예산 -->
+                <div>
+                    <label class="block text-xs font-bold text-stone-600 mb-1.5 flex items-center gap-1">
+                        <span>💸 예산</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2" role="group" aria-label="예산 선택">
+                        <button type="button" data-cond-group="budget" data-cond-val="1만원 이하" aria-pressed="true" class="cond-pill min-h-[44px] px-2 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center">
+                            1만원 이하
+                        </button>
+                        <button type="button" data-cond-group="budget" data-cond-val="1~2만원" aria-pressed="false" class="cond-pill min-h-[44px] px-2 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center">
+                            1~2만원
+                        </button>
+                        <button type="button" data-cond-group="budget" data-cond-val="상관없음" aria-pressed="false" class="cond-pill min-h-[44px] px-2 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center">
+                            상관없음
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. 인원 -->
+                <div>
+                    <label class="block text-xs font-bold text-stone-600 mb-1.5 flex items-center gap-1">
+                        <span>👥 인원</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2" role="group" aria-label="인원 선택">
+                        <button type="button" data-cond-group="group" data-cond-val="혼밥" aria-pressed="true" class="cond-pill min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center gap-1">
+                            <span>🧍</span><span>혼밥</span>
+                        </button>
+                        <button type="button" data-cond-group="group" data-cond-val="2~4명" aria-pressed="false" class="cond-pill min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center gap-1">
+                            <span>🧑‍🤝‍🧑</span><span>2~4명</span>
+                        </button>
+                        <button type="button" data-cond-group="group" data-cond-val="단체" aria-pressed="false" class="cond-pill min-h-[44px] px-2.5 py-2 rounded-2xl border text-xs sm:text-sm font-bold active:scale-95 flex items-center justify-center gap-1">
+                            <span>🏢</span><span>단체</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 맞춤 추천 실행 버튼 -->
+            <button id="recommendBtn" type="button" class="w-full min-h-[50px] py-3 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-[0.98] text-white font-bold text-base shadow-md shadow-orange-500/20 transition-all flex items-center justify-center gap-2">
+                <span>✨ 맞춤 메뉴 추천받기</span>
+            </button>
+
+            <!-- 추천 결과 카드 영역 -->
+            <div id="recommendResultBox" class="hidden mt-4 pt-4 border-t border-orange-100">
+                <!-- 선택 조건 요약 & 대표 한 줄 이유 -->
+                <div class="bg-gradient-to-br from-orange-50 to-amber-50/70 rounded-2xl p-3.5 border border-orange-200/70 mb-3">
+                    <div id="selectedCondTags" class="flex flex-wrap items-center gap-1.5 mb-2">
+                        <!-- 선택된 조건 배지 동적 삽입 -->
+                    </div>
+                    <p id="summaryReasonText" class="text-xs sm:text-sm font-bold text-orange-900 leading-snug">
+                        <!-- 대표 추천 이유 한 줄 -->
+                    </p>
+                </div>
+
+                <!-- 추천 메뉴 카드 리스트 -->
+                <ul id="recommendedMenuList" class="space-y-2 mb-3.5">
+                    <!-- JS 동적 렌더링 -->
+                </ul>
+
+                <!-- 추천 메뉴 전체를 룰렛에 적용 & 바로 돌리기 CTA -->
+                <button id="applyRecommendedToRouletteBtn" type="button" class="w-full min-h-[50px] py-3 px-4 rounded-2xl bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2">
+                    <span>🎡 이 추천 메뉴들로 룰렛 돌리기</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 메뉴 관리 인터페이스 섹션 -->
+        <section class="lg:col-span-5 lg:row-span-2 lg:order-2 bg-white rounded-3xl p-4 sm:p-7 shadow-lg border border-orange-100 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl sm:text-2xl">📋</span>
+                    <h2 class="font-title text-xl sm:text-2xl text-stone-800">메뉴 후보 관리</h2>
+                </div>
+                <span id="menuCountBadge" class="px-3 py-1 bg-orange-100 text-orange-700 text-xs font-bold rounded-full">
+                    총 8개
+                </span>
+            </div>
+
+            <!-- 메뉴 추가 입력 폼 (최소 높이 48px 터치 타겟) -->
+            <form id="addMenuForm" class="flex gap-2 mb-3">
+                <input 
+                    type="text" 
+                    id="menuInput" 
+                    placeholder="메뉴 입력 (예: 마라탕, 돈까스)" 
+                    maxlength="14"
+                    enterkeyhint="done"
+                    class="flex-grow min-h-[48px] px-4 py-2.5 rounded-2xl bg-stone-50 border border-stone-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:bg-white text-stone-800 transition-all"
+                    autocomplete="off"
+                >
+                <button 
+                    type="submit" 
+                    class="min-h-[48px] px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold text-base shadow-sm transition-all whitespace-nowrap"
+                >
+                    + 추가
+                </button>
+            </form>
+
+            <!-- 인라인 알림 토스트 (alert 대체) -->
+            <div id="toastMessage" class="hidden mb-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all">
+            </div>
+
+            <!-- 모바일 가로 스와이프 빠른 테마 프리셋 -->
+            <div class="mb-3">
+                <p class="text-xs text-stone-400 mb-1.5 font-medium">빠른 테마 선택 (좌우 스크롤):</p>
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <button type="button" data-preset="default" class="preset-btn min-h-[38px] px-3.5 py-1.5 rounded-xl bg-stone-100 active:bg-orange-200 hover:bg-orange-100 text-stone-700 hover:text-orange-700 text-xs font-bold whitespace-nowrap transition-colors">🇰🇷 직장인 인기</button>
+                    <button type="button" data-preset="noodle" class="preset-btn min-h-[38px] px-3.5 py-1.5 rounded-xl bg-stone-100 active:bg-orange-200 hover:bg-orange-100 text-stone-700 hover:text-orange-700 text-xs font-bold whitespace-nowrap transition-colors">🍜 면요리 특집</button>
+                    <button type="button" data-preset="hangover" class="preset-btn min-h-[38px] px-3.5 py-1.5 rounded-xl bg-stone-100 active:bg-orange-200 hover:bg-orange-100 text-stone-700 hover:text-orange-700 text-xs font-bold whitespace-nowrap transition-colors">🍲 해장 국물</button>
+                    <button type="button" data-preset="light" class="preset-btn min-h-[38px] px-3.5 py-1.5 rounded-xl bg-stone-100 active:bg-orange-200 hover:bg-orange-100 text-stone-700 hover:text-orange-700 text-xs font-bold whitespace-nowrap transition-colors">🥗 가볍게 한끼</button>
+                </div>
+            </div>
+
+            <!-- 현재 등록된 메뉴 리스트 (모바일 터치 삭제 버튼 44px 확보) -->
+            <div class="overflow-y-auto max-h-[260px] sm:max-h-[320px] pr-0.5 mb-3">
+                <ul id="menuList" class="grid grid-cols-2 gap-2">
+                    <!-- JS로 동적 렌더링 -->
+                </ul>
+            </div>
+
+            <!-- 하단 유틸리티 버튼 -->
+            <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-2">
+                <button id="resetBtn" type="button" class="flex-1 min-h-[44px] py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1">
+                    <span>🔄 기본 메뉴 복원</span>
+                </button>
+                <button id="clearBtn" type="button" class="min-h-[44px] py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1">
+                    <span>🗑️ 최소만 남기기</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- 전체 화면 불꽃놀이 + 당첨 결과 오버레이 모달 -->
+    <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <!-- 전체 화면 불꽃놀이 & 꽃가루 캔버스 -->
+        <canvas id="fireworksCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+        <!-- 중앙 축하 카드 -->
+        <div class="relative z-10 bg-white/95 backdrop-blur-md rounded-[2rem] max-w-sm w-full p-6 sm:p-8 text-center shadow-[0_20px_60px_rgba(249,115,22,0.45)] border-4 border-amber-400 animate-winner-card overflow-hidden">
+            <!-- 상단 무지개/불꽃 그라데이션 바 -->
+            <div class="absolute top-0 left-0 right-0 h-2.5 bg-gradient-to-r from-amber-400 via-red-500 to-orange-500"></div>
+            
+            <!-- 상단 축하 배지 -->
+            <div class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-orange-100 to-amber-100 border border-orange-200 text-orange-700 text-xs sm:text-sm font-extrabold tracking-wide mb-4 shadow-sm">
+                <span>🎆</span>
+                <span>오늘의 점심 메뉴 당첨!</span>
+                <span>🎆</span>
+            </div>
+            
+            <!-- 당첨 메뉴 하이라이트 박스 -->
+            <div class="my-2 py-6 px-4 bg-gradient-to-b from-orange-50 via-amber-50/80 to-orange-100/60 rounded-3xl border-2 border-orange-300/80 shadow-inner relative">
+                <span class="absolute -top-3 left-4 text-xl">✨</span>
+                <span class="absolute -bottom-3 right-4 text-xl">✨</span>
+                <h3 id="winnerText" class="font-title text-4xl sm:text-5xl text-stone-900 break-keep leading-tight animate-glow-text">
+                    김치찌개
+                </h3>
+            </div>
+
+            <!-- 조건별 추천 메뉴 당첨 시 표시되는 한 줄 추천 이유 -->
+            <div id="winnerReasonBox" class="hidden mt-3 px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-semibold leading-snug break-keep">
+                💡 <span id="winnerReasonText"></span>
+            </div>
+            
+            <p class="text-stone-600 text-sm sm:text-base font-medium mt-3.5 mb-6">
+                불꽃처럼 짜릿한 한 끼! 맛있게 드세요 😋
+            </p>
+            
+            <!-- 모바일 엄지 최적화 액션 버튼 2종 -->
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button id="closeModalBtn" type="button" class="w-full min-h-[50px] py-3 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 active:scale-95 text-white font-bold text-base shadow-lg shadow-orange-500/30 transition-all order-1 sm:order-2">
+                    이 메뉴로 결정! 👍
+                </button>
+                <button id="spinAgainBtn" type="button" class="w-full min-h-[48px] py-3 px-4 rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 font-bold text-sm sm:text-base transition-all order-2 sm:order-1">
+                    다시 돌리기 🔄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 푸터 (iOS 하단 홈 바 안전 영역 반영) -->
+    <footer class="pt-3 pb-safe text-center text-[11px] text-stone-400">
+        © 2026 오늘 점심 뭐 먹지? 모바일 룰렛
+    </footer>
+
+    <script>
+        /**
+         * 모바일 최적화 점심 메뉴 룰렛 + 불꽃놀이 축하 애니메이션 스크립트
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // 룰렛 관련 DOM 요소
+            const rouletteSection = document.getElementById('rouletteSection');
+            const canvas = document.getElementById('rouletteCanvas');
+            const ctx = canvas.getContext('2d');
+            const canvasContainer = document.getElementById('canvas-container');
+            const spinBtn = document.getElementById('spinBtn');
+            const statusText = document.getElementById('statusText');
+            const pointer = document.getElementById('pointer');
+
+            // 조건별 맞춤 추천 DOM 요소
+            const condPills = document.querySelectorAll('.cond-pill');
+            const recommendBtn = document.getElementById('recommendBtn');
+            const recommendResultBox = document.getElementById('recommendResultBox');
+            const selectedCondTags = document.getElementById('selectedCondTags');
+            const summaryReasonText = document.getElementById('summaryReasonText');
+            const recommendedMenuList = document.getElementById('recommendedMenuList');
+            const applyRecommendedToRouletteBtn = document.getElementById('applyRecommendedToRouletteBtn');
+
+            // 메뉴 관리 DOM 요소
+            const addMenuForm = document.getElementById('addMenuForm');
+            const menuInput = document.getElementById('menuInput');
+            const menuList = document.getElementById('menuList');
+            const menuCountBadge = document.getElementById('menuCountBadge');
+            const toastMessage = document.getElementById('toastMessage');
+            const resetBtn = document.getElementById('resetBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const presetBtns = document.querySelectorAll('.preset-btn');
+
+            // 사운드 토글 DOM 요소
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundIcon = document.getElementById('soundIcon');
+            const soundLabel = document.getElementById('soundLabel');
+
+            // 결과 모달 & 불꽃놀이 캔버스 DOM 요소
+            const resultModal = document.getElementById('resultModal');
+            const fireworksCanvas = document.getElementById('fireworksCanvas');
+            const fwCtx = fireworksCanvas.getContext('2d');
+            const winnerText = document.getElementById('winnerText');
+            const winnerReasonBox = document.getElementById('winnerReasonBox');
+            const winnerReasonText = document.getElementById('winnerReasonText');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const spinAgainBtn = document.getElementById('spinAgainBtn');
+
+            const STORAGE_KEY = 'lunch_roulette_menus_v2';
+
+            // 조건별 맞춤 추천 한국 점심 메뉴 데이터베이스 (기분 · 예산 · 인원 · 한 줄 추천 이유)
+            const CONDITION_MENU_DB = [
+                {
+                    name: '순대국밥',
+                    moods: ['피곤함', '우울함'],
+                    budgets: ['1만원 이하', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '뜨끈하고 진한 국물 한 뚝배기가 피로와 헛헛함을 단번에 녹여줘요.'
+                },
+                {
+                    name: '뼈해장국',
+                    moods: ['피곤함', '우울함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '야들야들한 살코기와 얼큰한 국물로 기력과 텐션을 동시에 끌어올려요.'
+                },
+                {
+                    name: '김치찌개',
+                    moods: ['피곤함', '우울함'],
+                    budgets: ['1만원 이하', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '칼칼한 김치 국물에 갓 지은 흰쌀밥 조합은 실패 없는 한국인의 소울푸드!'
+                },
+                {
+                    name: '제육볶음',
+                    moods: ['피곤함', '신남', '우울함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '매콤달콤 불향 가득한 고기 반찬으로 오후 업무 에너지를 꽉 채워줘요.'
+                },
+                {
+                    name: '돈까스',
+                    moods: ['신남', '피곤함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '바삭한 튀김옷을 썰어 먹는 경쾌한 식감이 기분 전환에 최고예요.'
+                },
+                {
+                    name: '삼계탕',
+                    moods: ['피곤함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '지친 몸에 제대로 보양이 필요할 때 푹 고아낸 닭 한 마리가 딱이에요.'
+                },
+                {
+                    name: '갈비탕',
+                    moods: ['피곤함', '신남'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '맑고 깊은 갈비 육수와 큼직한 갈빗대로 든든하게 대접받는 기분을 느껴보세요.'
+                },
+                {
+                    name: '쌀국수',
+                    moods: ['피곤함', '우울함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '속 편하고 향긋한 육수가 지친 위장과 마음을 부드럽게 달래줘요.'
+                },
+                {
+                    name: '초밥',
+                    moods: ['신남', '우울함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '신선하고 다채로운 한 점 한 점이 오늘 점심을 특별한 미식 타임으로 만들어줘요.'
+                },
+                {
+                    name: '파스타',
+                    moods: ['신남', '우울함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '꾸덕하고 감칠맛 나는 소스와 예쁜 플레이팅이 기분을 한껏 업시켜줘요.'
+                },
+                {
+                    name: '수제버거',
+                    moods: ['신남', '우울함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '육즙 가득한 패티와 바삭한 감자튀김 조합은 언제나 짜릿한 행복을 줘요.'
+                },
+                {
+                    name: '마라탕',
+                    moods: ['우울함', '신남'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '얼얼하고 화끈한 마라 국물 한 입이면 쌓였던 스트레스가 싹 날아가요.'
+                },
+                {
+                    name: '떡볶이 & 튀김',
+                    moods: ['우울함', '신남'],
+                    budgets: ['1만원 이하', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '매콤달달한 양념에 바삭한 튀김을 찍어 먹으면 우울했던 기분도 금세 풀려요.'
+                },
+                {
+                    name: '라멘',
+                    moods: ['우울함', '피곤함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '진하게 우려낸 돈코츠 육수와 반숙 계란이 혼자서도 완벽한 위로를 건네줘요.'
+                },
+                {
+                    name: '비빔밥',
+                    moods: ['피곤함', '신남'],
+                    budgets: ['1만원 이하', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '알록달록 신선한 나물과 고소한 참기름이 입맛과 영양 밸런스를 한 번에 잡아줘요.'
+                },
+                {
+                    name: '짜장면 & 탕수육',
+                    moods: ['신남', '우울함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['2~4명', '단체'],
+                    reason: '여럿이 함께 나눠 먹는 바삭한 탕수육과 짜장면은 점심시간 최고의 축제예요.'
+                },
+                {
+                    name: '부대찌개',
+                    moods: ['신남', '피곤함', '우울함'],
+                    budgets: ['1만원 이하', '1~2만원', '상관없음'],
+                    groups: ['2~4명', '단체'],
+                    reason: '보글보글 끓는 햄과 라면사리를 함께 건져 먹으면 동료들과 분위기가 살아나요.'
+                },
+                {
+                    name: '닭갈비',
+                    moods: ['신남'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['2~4명', '단체'],
+                    reason: '철판 위에서 지글지글 볶아 마지막 볶음밥까지 즐기는 신나는 점심 회식 메뉴!'
+                },
+                {
+                    name: '샤브샤브',
+                    moods: ['피곤함', '신남', '우울함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['2~4명', '단체'],
+                    reason: '따뜻한 육수에 신선한 채소와 고기를 데쳐 먹으며 여유롭게 대화하기 좋아요.'
+                },
+                {
+                    name: '찜닭',
+                    moods: ['신남', '우울함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['2~4명', '단체'],
+                    reason: '단짠단짠 간장 양념에 쫄깃한 당면까지, 여럿이 모였을 때 호불호 없는 인기 메뉴!'
+                },
+                {
+                    name: '소고기 구이',
+                    moods: ['신남', '피곤함'],
+                    budgets: ['상관없음'],
+                    groups: ['2~4명', '단체'],
+                    reason: '예산 걱정 없는 날엔 역시 입에서 살살 녹는 소고기로 기분 좋게 플렉스!'
+                },
+                {
+                    name: '장어덮밥',
+                    moods: ['피곤함', '신남'],
+                    budgets: ['상관없음'],
+                    groups: ['혼밥', '2~4명'],
+                    reason: '기력이 뚝 떨어진 날, 달콤짭짤한 특제 소스의 장어 한 그릇이 최고의 보약이에요.'
+                },
+                {
+                    name: '백반 정식',
+                    moods: ['피곤함'],
+                    budgets: ['1만원 이하', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '집밥처럼 정갈한 반찬들과 따뜻한 국물이 부담 없이 든든한 한 끼를 책임져요.'
+                },
+                {
+                    name: '보쌈 정식',
+                    moods: ['신남', '피곤함'],
+                    budgets: ['1~2만원', '상관없음'],
+                    groups: ['혼밥', '2~4명', '단체'],
+                    reason: '부드럽게 삶아낸 수육과 아삭한 보쌈김치 조합으로 점심부터 제대로 포식해요.'
+                }
+            ];
+
+            // 추천 테마 프리셋
+            const PRESETS = {
+                default: ['김치찌개', '돈까스', '제육볶음', '짜장면', '순대국밥', '파스타', '초밥', '햄버거'],
+                noodle: ['짜장면', '짬뽕', '쌀국수', '칼국수', '냉면', '우동', '라멘', '잔치국수'],
+                hangover: ['순대국밥', '뼈해장국', '콩나물국밥', '북어국', '육개장', '짬뽕', '선지해장국', '김치찌개'],
+                light: ['포케 샐러드', '샌드위치', '서브웨이', '김밥 & 라면', '유부초밥', '타코', '쌀국수', '도시락']
+            };
+
+            // 파이 조각 컬러 팔레트
+            const SLICE_COLORS = [
+                '#FF6B6B', // 코랄 레드
+                '#FF9F43', // 탠저린 오렌지
+                '#FECA57', // 웜 옐로우
+                '#1DD1A1', // 프레시 민트
+                '#54A0FF', // 스카이 블루
+                '#FF9FF3', // 소프트 핑크
+                '#A3CB38', // 라임 그린
+                '#FF7F50', // 코랄 오렌지
+                '#F368E0', // 비비드 마젠타
+                '#48DBFB'  // 아쿠아 블루
+            ];
+
+            // 로컬 스토리지에서 저장된 메뉴 불러오기
+            function loadMenus() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed) && parsed.length >= 2) {
+                            return parsed;
+                        }
+                    }
+                } catch (e) {}
+                return [...PRESETS.default];
+            }
+
+            function saveMenus() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(menus));
+                } catch (e) {}
+            }
+
+            // 앱 상태
+            let menus = loadMenus();
+            let currentRotation = 0;
+            let isSpinning = false;
+            let lastTickIndex = -1;
+            let toastTimeout = null;
+            let isMuted = false;
+
+            // 조건별 맞춤 추천 상태
+            const selectedConditions = {
+                mood: '피곤함',
+                budget: '1만원 이하',
+                group: '혼밥'
+            };
+            let currentRecommendations = [];
+            const menuReasonMap = {}; // 메뉴명 -> 추천 이유 한 줄 매핑
+
+            // Web Audio API 사운드 효과 & 모바일 진동 피드백
+            let audioCtx = null;
+
+            function initAudio() {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) audioCtx = new AudioContext();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+
+            function triggerHaptic(pattern) {
+                try {
+                    if (navigator.vibrate) {
+                        navigator.vibrate(pattern);
+                    }
+                } catch (e) {}
+            }
+
+            function playTickSound() {
+                triggerHaptic(8); // 가벼운 틱 진동
+                if (isMuted) return;
+                try {
+                    initAudio();
+                    if (!audioCtx) return;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(680, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(190, audioCtx.currentTime + 0.04);
+                    
+                    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.04);
+                } catch (e) {}
+            }
+
+            function playFireworkPopSound() {
+                if (isMuted) return;
+                try {
+                    initAudio();
+                    if (!audioCtx) return;
+                    // 화이트 노이즈 기반 폭죽 터지는 소리 생성
+                    const bufferSize = audioCtx.sampleRate * 0.25;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.05));
+                    }
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(850, audioCtx.currentTime);
+
+                    const gain = audioCtx.createGain();
+                    gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    noise.start();
+                } catch (e) {}
+            }
+
+            function playWinFanfare() {
+                triggerHaptic([60, 40, 120]); // 당첨 축하 진동 패턴
+                if (isMuted) return;
+                try {
+                    initAudio();
+                    if (!audioCtx) return;
+                    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+                        
+                        gain.gain.setValueAtTime(0.16, audioCtx.currentTime + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.4);
+                        
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(audioCtx.currentTime + idx * 0.08);
+                        osc.stop(audioCtx.currentTime + idx * 0.08 + 0.4);
+                    });
+                } catch (e) {}
+            }
+
+            // 사운드 토글 이벤트
+            soundToggleBtn.addEventListener('click', () => {
+                isMuted = !isMuted;
+                if (isMuted) {
+                    soundIcon.textContent = '🔇';
+                    soundLabel.textContent = '음소거';
+                } else {
+                    initAudio();
+                    soundIcon.textContent = '🔊';
+                    soundLabel.textContent = '소리 켜짐';
+                }
+            });
+
+            /**
+             * 토스트 알림 표시
+             */
+            function showToast(msg, type = 'warning') {
+                if (toastTimeout) clearTimeout(toastTimeout);
+                
+                toastMessage.textContent = msg;
+                toastMessage.className = 'mb-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all';
+                
+                if (type === 'error') {
+                    toastMessage.classList.add('bg-red-50', 'text-red-600', 'border', 'border-red-200');
+                } else if (type === 'success') {
+                    toastMessage.classList.add('bg-emerald-50', 'text-emerald-700', 'border', 'border-emerald-200');
+                } else {
+                    toastMessage.classList.add('bg-amber-50', 'text-amber-700', 'border', 'border-amber-200');
+                }
+                
+                toastMessage.classList.remove('hidden');
+                toastTimeout = setTimeout(() => {
+                    toastMessage.classList.add('hidden');
+                }, 2600);
+            }
+
+            /**
+             * 룰렛 캔버스 Retina/HiDPI 선명도 대응 리사이즈
+             */
+            function resizeCanvas() {
+                const rect = canvasContainer.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 3);
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                drawRoulette();
+            }
+
+            /**
+             * 파이 차트 룰렛 그리기
+             * 각 음식 이름은 각 파이 조각의 이등분선 정중앙에 회전 배치됨
+             */
+            function drawRoulette() {
+                const width = canvasContainer.clientWidth;
+                const height = canvasContainer.clientHeight;
+                if (width === 0 || height === 0) return;
+
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const radius = Math.min(centerX, centerY);
+
+                ctx.clearRect(0, 0, width, height);
+
+                const total = menus.length;
+                if (total === 0) return;
+
+                const arc = (2 * Math.PI) / total;
+
+                for (let i = 0; i < total; i++) {
+                    const startAngle = currentRotation + i * arc;
+                    const endAngle = startAngle + arc;
+                    const midAngle = startAngle + arc / 2;
+
+                    // 파이 조각 채우기
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                    ctx.closePath();
+
+                    let colorIndex = i % SLICE_COLORS.length;
+                    if (i === total - 1 && colorIndex === 0 && total > 1) {
+                        colorIndex = 1;
+                    }
+                    ctx.fillStyle = SLICE_COLORS[colorIndex];
+                    ctx.fill();
+
+                    // 조각 구분 흰색 테두리
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = '#FFFFFF';
+                    ctx.stroke();
+
+                    // 음식 이름 텍스트 배치 (각 파이의 정중앙)
+                    ctx.save();
+                    ctx.translate(centerX, centerY);
+                    ctx.rotate(midAngle);
+
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#FFFFFF';
+
+                    // 모바일 화면 크기에 따른 최적 폰트 크기
+                    const baseFontSize = Math.max(11, Math.min(18, radius * 0.115 - (total > 9 ? (total - 9) * 0.45 : 0)));
+                    ctx.font = `700 ${baseFontSize}px "Noto Sans KR", sans-serif`;
+
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+                    ctx.shadowBlur = 3;
+                    ctx.shadowOffsetX = 1;
+                    ctx.shadowOffsetY = 1;
+
+                    // 파이 조각 반지름의 62% 지점(중앙 허브와 외곽 링 사이 정중앙)
+                    const textRadius = radius * 0.62;
+                    let label = menus[i];
+                    
+                    const maxTextWidth = radius * 0.52;
+                    if (ctx.measureText(label).width > maxTextWidth) {
+                        while (label.length > 1 && ctx.measureText(label + '..').width > maxTextWidth) {
+                            label = label.slice(0, -1);
+                        }
+                        label += '..';
+                    }
+
+                    ctx.fillText(label, textRadius, 0);
+                    ctx.restore();
+                }
+            }
+
+            /**
+             * 12시 방향 역삼각형 꼭지점(-Math.PI/2)이 가리키는 메뉴 인덱스 정확 산출
+             */
+            function getPointerIndex(rotationRad) {
+                const total = menus.length;
+                const arc = (2 * Math.PI) / total;
+                const pointerAngle = 1.5 * Math.PI; // 12시 방향
+
+                const normalizedRot = ((rotationRad % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+                const relativeAngle = (pointerAngle - normalizedRot + 2 * Math.PI) % (2 * Math.PI);
+                
+                return Math.floor(relativeAngle / arc) % total;
+            }
+
+            /**
+             * 룰렛 회전 애니메이션
+             */
+            function spinRoulette() {
+                if (isSpinning) return;
+                if (menus.length < 2) {
+                    showToast('최소 2개 이상의 메뉴가 필요합니다!', 'error');
+                    return;
+                }
+
+                initAudio();
+                isSpinning = true;
+                spinBtn.disabled = true;
+                statusText.textContent = '두구두구두구... 오늘의 점심은?!';
+
+                const duration = 4300 + Math.random() * 900;
+                const startRotation = currentRotation;
+                const extraSpins = (6 + Math.floor(Math.random() * 4)) * 2 * Math.PI;
+                const randomOffset = Math.random() * 2 * Math.PI;
+                const totalRotationChange = extraSpins + randomOffset;
+
+                const startTime = performance.now();
+                lastTickIndex = getPointerIndex(startRotation);
+
+                // 부드러운 감속 곡선 (Ease-Out Quartic)
+                function easeOutQuart(t) {
+                    return 1 - Math.pow(1 - t, 4);
+                }
+
+                function animate(now) {
+                    const elapsed = now - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const easedProgress = easeOutQuart(progress);
+
+                    currentRotation = startRotation + totalRotationChange * easedProgress;
+                    drawRoulette();
+
+                    const currentIndex = getPointerIndex(currentRotation);
+                    if (currentIndex !== lastTickIndex) {
+                        lastTickIndex = currentIndex;
+                        playTickSound();
+                        
+                        pointer.classList.remove('pointer-tick');
+                        void pointer.offsetWidth;
+                        pointer.classList.add('pointer-tick');
+                    }
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        isSpinning = false;
+                        spinBtn.disabled = false;
+
+                        const winnerIndex = getPointerIndex(currentRotation);
+                        const selectedMenu = menus[winnerIndex];
+
+                        statusText.innerHTML = `선택 완료! 오늘의 메뉴는 <strong class="text-orange-600">${escapeHtml(selectedMenu)}</strong>입니다.`;
+                        showResultModal(selectedMenu);
+                    }
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            /* =========================================================================
+               화려한 전체 화면 불꽃놀이 (Fireworks & Confetti) 파티클 엔진
+            ========================================================================= */
+            let fwAnimationId = null;
+            let fwIntervalId = null;
+            let rockets = [];
+            let particles = [];
+            let confettis = [];
+
+            const FW_COLORS = [
+                '#FF3B30', '#FF9500', '#FFCC00', '#34C759',
+                '#00C7BE', '#32ADE6', '#AF52DE', '#FF2D55', '#FFFFFF'
+            ];
+
+            class Rocket {
+                constructor(w, h) {
+                    this.x = w * (0.15 + Math.random() * 0.7);
+                    this.y = h;
+                    this.targetY = h * (0.14 + Math.random() * 0.34);
+                    this.vx = (Math.random() - 0.5) * 2.5;
+                    this.vy = -(9 + Math.random() * 4.5);
+                    this.color = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+                    this.trail = [];
+                    this.exploded = false;
+                }
+
+                update() {
+                    this.trail.push({ x: this.x, y: this.y });
+                    if (this.trail.length > 6) this.trail.shift();
+
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.vy += 0.14; // 중력
+
+                    if (this.vy >= -1.2 || this.y <= this.targetY) {
+                        this.exploded = true;
+                        explodeFirework(this.x, this.y, this.color);
+                    }
+                }
+
+                draw(ctx) {
+                    ctx.save();
+                    for (let i = 0; i < this.trail.length; i++) {
+                        const alpha = (i + 1) / this.trail.length;
+                        ctx.beginPath();
+                        ctx.arc(this.trail[i].x, this.trail[i].y, 2.5 * alpha, 0, Math.PI * 2);
+                        ctx.fillStyle = this.color;
+                        ctx.globalAlpha = alpha * 0.8;
+                        ctx.fill();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            class SparkParticle {
+                constructor(x, y, color) {
+                    this.x = x;
+                    this.y = y;
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 1.5 + Math.random() * 6.5;
+                    this.vx = Math.cos(angle) * speed;
+                    this.vy = Math.sin(angle) * speed;
+                    this.alpha = 1;
+                    this.decay = 0.014 + Math.random() * 0.016;
+                    this.gravity = 0.08;
+                    this.friction = 0.96;
+                    this.color = Math.random() > 0.25 ? color : '#FFF7D6';
+                    this.size = 2 + Math.random() * 2.2;
+                }
+
+                update() {
+                    this.vx *= this.friction;
+                    this.vy *= this.friction;
+                    this.vy += this.gravity;
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    this.alpha -= this.decay;
+                }
+
+                draw(ctx) {
+                    if (this.alpha <= 0) return;
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, this.alpha);
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color;
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = this.color;
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            class ConfettiPiece {
+                constructor(w, h) {
+                    this.x = Math.random() * w;
+                    this.y = -15 - Math.random() * (h * 0.3);
+                    this.w = 6 + Math.random() * 6;
+                    this.h = 4 + Math.random() * 4;
+                    this.vx = (Math.random() - 0.5) * 3;
+                    this.vy = 2 + Math.random() * 3.5;
+                    this.rotation = Math.random() * 360;
+                    this.rotSpeed = (Math.random() - 0.5) * 10;
+                    this.color = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+                }
+
+                update(w, h) {
+                    this.x += this.vx + Math.sin(this.y * 0.03) * 0.8;
+                    this.y += this.vy;
+                    this.rotation += this.rotSpeed;
+                    if (this.y > h + 20) {
+                        this.y = -15;
+                        this.x = Math.random() * w;
+                    }
+                }
+
+                draw(ctx) {
+                    ctx.save();
+                    ctx.translate(this.x, this.y);
+                    ctx.rotate((this.rotation * Math.PI) / 180);
+                    ctx.fillStyle = this.color;
+                    ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
+                    ctx.restore();
+                }
+            }
+
+            function explodeFirework(x, y, baseColor) {
+                playFireworkPopSound();
+                const count = 55;
+                const secondaryColor = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+                for (let i = 0; i < count; i++) {
+                    const c = i % 2 === 0 ? baseColor : secondaryColor;
+                    particles.push(new SparkParticle(x, y, c));
+                }
+            }
+
+            function startFireworksShow() {
+                stopFireworksShow();
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                fireworksCanvas.width = w * dpr;
+                fireworksCanvas.height = h * dpr;
+                fwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                rockets = [];
+                particles = [];
+                confettis = [];
+
+                // 꽃가루 조각 생성
+                for (let i = 0; i < 45; i++) {
+                    confettis.push(new ConfettiPiece(w, h));
+                }
+
+                // 시작과 동시에 중앙 상단 좌우에 즉각 3발 폭죽 터뜨리기
+                explodeFirework(w * 0.28, h * 0.25, '#FFCC00');
+                explodeFirework(w * 0.72, h * 0.23, '#FF2D55');
+                setTimeout(() => {
+                    if (!resultModal.classList.contains('hidden')) {
+                        explodeFirework(w * 0.5, h * 0.18, '#32ADE6');
+                    }
+                }, 220);
+
+                // 주기적으로 불꽃 로켓 발사
+                fwIntervalId = setInterval(() => {
+                    if (rockets.length < 4) {
+                        rockets.push(new Rocket(window.innerWidth, window.innerHeight));
+                    }
+                }, 520);
+
+                function loop() {
+                    const cw = window.innerWidth;
+                    const ch = window.innerHeight;
+                    fwCtx.clearRect(0, 0, cw, ch);
+
+                    // 꽃가루 업데이트 및 그리기
+                    for (let i = 0; i < confettis.length; i++) {
+                        confettis[i].update(cw, ch);
+                        confettis[i].draw(fwCtx);
+                    }
+
+                    // 로켓 업데이트 및 그리기
+                    for (let i = rockets.length - 1; i >= 0; i--) {
+                        rockets[i].update();
+                        rockets[i].draw(fwCtx);
+                        if (rockets[i].exploded) {
+                            rockets.splice(i, 1);
+                        }
+                    }
+
+                    // 불꽃 입자 업데이트 및 그리기
+                    for (let i = particles.length - 1; i >= 0; i--) {
+                        particles[i].update();
+                        particles[i].draw(fwCtx);
+                        if (particles[i].alpha <= 0) {
+                            particles.splice(i, 1);
+                        }
+                    }
+
+                    fwAnimationId = requestAnimationFrame(loop);
+                }
+
+                fwAnimationId = requestAnimationFrame(loop);
+            }
+
+            function stopFireworksShow() {
+                if (fwAnimationId) {
+                    cancelAnimationFrame(fwAnimationId);
+                    fwAnimationId = null;
+                }
+                if (fwIntervalId) {
+                    clearInterval(fwIntervalId);
+                    fwIntervalId = null;
+                }
+                rockets = [];
+                particles = [];
+                confettis = [];
+                fwCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+            }
+
+            /**
+             * 당첨 결과 모달 열기/닫기
+             */
+            function showResultModal(menuName) {
+                winnerText.textContent = menuName;
+
+                // 조건별 추천 메뉴에서 유래했거나 DB에 매칭되는 메뉴라면 추천 이유 한 줄 표시
+                const matchedReason = menuReasonMap[menuName] || (CONDITION_MENU_DB.find(item => item.name === menuName)?.reason);
+                if (matchedReason) {
+                    winnerReasonText.textContent = matchedReason;
+                    winnerReasonBox.classList.remove('hidden');
+                } else {
+                    winnerReasonBox.classList.add('hidden');
+                }
+
+                resultModal.classList.remove('hidden');
+                resultModal.classList.add('flex');
+                playWinFanfare();
+                startFireworksShow();
+            }
+
+            function closeResultModal() {
+                stopFireworksShow();
+                resultModal.classList.add('hidden');
+                resultModal.classList.remove('flex');
+            }
+
+            /* =========================================================================
+               조건별 맞춤 메뉴 추천 로직 (기분 · 예산 · 인원)
+            ========================================================================= */
+            // 조건 필 버튼 토글 이벤트
+            condPills.forEach(pill => {
+                pill.addEventListener('click', () => {
+                    const group = pill.getAttribute('data-cond-group');
+                    const val = pill.getAttribute('data-cond-val');
+                    selectedConditions[group] = val;
+
+                    document.querySelectorAll(`.cond-pill[data-cond-group="${group}"]`).forEach(btn => {
+                        btn.setAttribute('aria-pressed', btn === pill ? 'true' : 'false');
+                    });
+                    triggerHaptic(10);
+                });
+            });
+
+            // 조건 조합에 따른 대표 한 줄 코멘트 생성
+            function buildSummaryReason(mood, budget, group) {
+                const moodMap = {
+                    '피곤함': '기력 충전이 필요한 피곤한 오늘,',
+                    '신남': '텐션이 한껏 올라온 신나는 오늘,',
+                    '우울함': '맛있는 음식으로 기분 전환이 필요한 오늘,'
+                };
+                const groupMap = {
+                    '혼밥': '혼자서도 눈치 보지 않고 편하게 즐기기 좋은',
+                    '2~4명': '여럿이 둘러앉아 맛있게 나누기 좋은',
+                    '단체': '모두의 취향을 만족시키며 함께 먹기 좋은'
+                };
+                const budgetMap = {
+                    '1만원 이하': '가성비 만점 1만원 이하 메뉴예요!',
+                    '1~2만원': '적당한 가격에 만족도 높은 메뉴예요!',
+                    '상관없음': '가격 걱정 없이 제대로 즐길 수 있는 메뉴예요!'
+                };
+                return `${moodMap[mood]} ${groupMap[group]} ${budgetMap[budget]}`;
+            }
+
+            // 조건 점수 계산 및 4~6개 최적 메뉴 추출
+            function computeRecommendations(mood, budget, group) {
+                const scored = CONDITION_MENU_DB.map(item => {
+                    const moodMatch = item.moods.includes(mood);
+                    const budgetMatch = budget === '상관없음' || item.budgets.includes(budget);
+                    const groupMatch = item.groups.includes(group);
+
+                    let score = 0;
+                    if (moodMatch) score += 3;
+                    if (budgetMatch) score += 3;
+                    if (groupMatch) score += 3;
+                    // 동점자 다양성을 위한 미세 랜덤 가중치
+                    score += Math.random() * 0.8;
+
+                    return {
+                        ...item,
+                        score,
+                        exactMatch: moodMatch && budgetMatch && groupMatch
+                    };
+                });
+
+                scored.sort((a, b) => b.score - a.score);
+                return scored.slice(0, 5);
+            }
+
+            // 추천 결과 카드 UI 렌더링
+            function renderRecommendations() {
+                const { mood, budget, group } = selectedConditions;
+                currentRecommendations = computeRecommendations(mood, budget, group);
+
+                // 선택된 조건 태그 표시
+                selectedCondTags.innerHTML = `
+                    <span class="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[11px] font-bold">#${escapeHtml(mood)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-bold">#${escapeHtml(budget)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-stone-700 text-white text-[11px] font-bold">#${escapeHtml(group)}</span>
+                `;
+
+                summaryReasonText.textContent = buildSummaryReason(mood, budget, group);
+                recommendedMenuList.innerHTML = '';
+
+                currentRecommendations.forEach((item, idx) => {
+                    menuReasonMap[item.name] = item.reason;
+                    const primaryBudget = item.budgets[0] === '상관없음' ? '프리미엄' : item.budgets[0];
+                    const li = document.createElement('li');
+                    li.className = 'p-3 rounded-2xl bg-stone-50 border border-stone-200/80 flex items-center justify-between gap-2.5';
+
+                    li.innerHTML = `
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-orange-100 text-orange-700 text-[11px] font-extrabold">${idx + 1}</span>
+                                <span class="font-bold text-sm sm:text-base text-stone-800">${escapeHtml(item.name)}</span>
+                                <span class="px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-500 text-[10px] font-semibold">${escapeHtml(primaryBudget)}</span>
+                            </div>
+                            <p class="text-xs text-stone-600 leading-relaxed break-keep">
+                                💬 ${escapeHtml(item.reason)}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            data-rec-name="${escapeHtml(item.name)}"
+                            class="add-rec-btn min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-orange-50 active:bg-orange-100 border border-orange-200 text-orange-600 text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 shadow-2xs"
+                        >
+                            + 룰렛 추가
+                        </button>
+                    `;
+                    recommendedMenuList.appendChild(li);
+                });
+
+                // 개별 추천 메뉴 '+ 룰렛 추가' 버튼 이벤트
+                recommendedMenuList.querySelectorAll('.add-rec-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        if (isSpinning) {
+                            showToast('룰렛이 돌아가는 중에는 추가할 수 없습니다.', 'warning');
+                            return;
+                        }
+                        const menuName = btn.getAttribute('data-rec-name');
+                        if (menus.includes(menuName)) {
+                            showToast(`'${menuName}' 메뉴는 이미 룰렛에 있습니다!`, 'warning');
+                            return;
+                        }
+                        if (menus.length >= 20) {
+                            showToast('메뉴는 최대 20개까지 추가할 수 있습니다.', 'error');
+                            return;
+                        }
+                        menus.push(menuName);
+                        renderMenuList();
+                        drawRoulette();
+                        triggerHaptic(15);
+                        showToast(`'${menuName}' 메뉴를 룰렛에 추가했습니다!`, 'success');
+                    });
+                });
+
+                recommendResultBox.classList.remove('hidden');
+            }
+
+            // '맞춤 메뉴 추천받기' 버튼 클릭
+            recommendBtn.addEventListener('click', () => {
+                triggerHaptic(20);
+                renderRecommendations();
+                recommendResultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+
+            // '이 추천 메뉴들로 룰렛 돌리기' 버튼 클릭 -> 룰렛 메뉴 교체 후 상단 스크롤 & 즉시 회전
+            applyRecommendedToRouletteBtn.addEventListener('click', () => {
+                if (isSpinning) return;
+                if (currentRecommendations.length < 2) return;
+
+                menus = currentRecommendations.map(item => item.name);
+                renderMenuList();
+                drawRoulette();
+                showToast('맞춤 추천 메뉴로 룰렛을 구성했습니다!', 'success');
+
+                rouletteSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setTimeout(() => {
+                    spinRoulette();
+                }, 420);
+            });
+
+            /**
+             * 메뉴 목록 UI 렌더링 (모바일 터치 친화적 디자인)
+             */
+            function renderMenuList() {
+                menuList.innerHTML = '';
+                menuCountBadge.textContent = `총 ${menus.length}개`;
+                saveMenus();
+
+                menus.forEach((menu, index) => {
+                    const color = SLICE_COLORS[index % SLICE_COLORS.length];
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between pl-3 pr-1 py-1 rounded-2xl bg-stone-50 border border-stone-200/80 min-h-[46px]';
+                    
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <span class="w-3 h-3 rounded-full flex-shrink-0 shadow-sm" style="background-color: ${color};"></span>
+                            <span class="text-sm font-bold text-stone-700 truncate">${escapeHtml(menu)}</span>
+                        </div>
+                        <button 
+                            type="button" 
+                            data-index="${index}"
+                            aria-label="${escapeHtml(menu)} 삭제"
+                            class="delete-btn w-10 h-10 rounded-xl flex items-center justify-center text-stone-400 active:text-red-600 active:bg-red-100 hover:text-red-500 hover:bg-red-50 transition-colors flex-shrink-0"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    `;
+                    menuList.appendChild(li);
+                });
+
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        if (isSpinning) {
+                            showToast('룰렛이 돌아가는 중에는 수정할 수 없습니다.', 'warning');
+                            return;
+                        }
+                        if (menus.length <= 2) {
+                            showToast('최소 2개의 메뉴가 있어야 합니다!', 'error');
+                            return;
+                        }
+                        const idx = parseInt(e.currentTarget.getAttribute('data-index'), 10);
+                        const removed = menus.splice(idx, 1)[0];
+                        renderMenuList();
+                        drawRoulette();
+                        showToast(`'${removed}' 메뉴가 삭제되었습니다.`, 'warning');
+                    });
+                });
+            }
+
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // 메뉴 추가 폼 제출
+            addMenuForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (isSpinning) {
+                    showToast('룰렛이 돌아가는 중에는 추가할 수 없습니다.', 'warning');
+                    return;
+                }
+
+                const newMenu = menuInput.value.trim();
+                if (!newMenu) {
+                    showToast('추가할 음식 이름을 입력해주세요.', 'warning');
+                    menuInput.focus();
+                    return;
+                }
+                if (menus.includes(newMenu)) {
+                    showToast('이미 등록된 메뉴입니다!', 'warning');
+                    menuInput.select();
+                    return;
+                }
+                if (menus.length >= 20) {
+                    showToast('메뉴는 최대 20개까지 추가할 수 있습니다.', 'error');
+                    return;
+                }
+
+                menus.push(newMenu);
+                menuInput.value = '';
+                menuInput.blur(); // 모바일 가상 키보드 자연스럽게 내리기
+                renderMenuList();
+                drawRoulette();
+                showToast(`'${newMenu}' 메뉴가 추가되었습니다!`, 'success');
+            });
+
+            // 프리셋 테마 선택
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (isSpinning) return;
+                    const key = btn.getAttribute('data-preset');
+                    if (PRESETS[key]) {
+                        menus = [...PRESETS[key]];
+                        renderMenuList();
+                        drawRoulette();
+                        showToast('선택한 테마의 추천 메뉴로 변경되었습니다.', 'success');
+                    }
+                });
+            });
+
+            // 기본 메뉴 복원
+            resetBtn.addEventListener('click', () => {
+                if (isSpinning) return;
+                menus = [...PRESETS.default];
+                renderMenuList();
+                drawRoulette();
+                showToast('기본 점심 메뉴 8개로 복원되었습니다.', 'success');
+            });
+
+            // 최소 2개만 남기기
+            clearBtn.addEventListener('click', () => {
+                if (isSpinning) return;
+                if (menus.length <= 2) {
+                    showToast('이미 최소 개수(2개)입니다. 메뉴를 추가해보세요!', 'warning');
+                    return;
+                }
+                menus = menus.slice(0, 2);
+                renderMenuList();
+                drawRoulette();
+                showToast('최소 2개 메뉴만 남겼습니다.', 'warning');
+            });
+
+            // 버튼 이벤트 연결
+            spinBtn.addEventListener('click', spinRoulette);
+            closeModalBtn.addEventListener('click', closeResultModal);
+            spinAgainBtn.addEventListener('click', () => {
+                closeResultModal();
+                setTimeout(spinRoulette, 150);
+            });
+
+            resultModal.addEventListener('click', (e) => {
+                if (e.target === resultModal) {
+                    closeResultModal();
+                }
+            });
+
+            // 초기화 및 화면 크기 변경 대응
+            renderMenuList();
+            resizeCanvas();
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                if (!resultModal.classList.contains('hidden')) {
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    fireworksCanvas.width = window.innerWidth * dpr;
+                    fireworksCanvas.height = window.innerHeight * dpr;
+                    fwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
